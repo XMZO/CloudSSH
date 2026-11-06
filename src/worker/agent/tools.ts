@@ -12,6 +12,7 @@ function tool(name: string, description: string, properties: Record<string, Tool
 const NUMBER_RANGES: Record<string, Record<string, readonly [number, number]>> = {
   execute_command: { timeout_ms: [1000, 180000] },
   read_terminal_context: { last_lines: [1, 1000] },
+  read_file: { offset: [1, Number.MAX_SAFE_INTEGER], limit: [1, 1000] },
 };
 
 export const AGENT_TOOLS: ToolDefinition[] = [
@@ -42,8 +43,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
   }),
   tool('read_file', '读取远程服务器上的文本文件内容（有界只读）。支持指定起始行号与最大读取行数。单次最多返回 64KB 内容。', {
     path: { type: 'string', description: '要读取的远程文件绝对路径或相对路径' },
-    offset: { type: ['number', 'null'], description: '起始行号（从 1 开始，默认 1）', minimum: 1 },
-    limit: { type: ['number', 'null'], description: '读取的最大行数（默认 200，单次最多 1000 行且最大字节不超过 64KB）', minimum: 1, maximum: 1000 },
+    offset: { type: ['number', 'null'], description: '起始行号（从 1 开始），null 表示默认 1' },
+    limit: { type: ['number', 'null'], description: '读取的最大行数（1–1000，最大字节不超过 64KB），null 表示默认 200' },
   }),
   tool('write_file', '向远程服务器写入文件内容。支持全量覆盖写入或局部补丁替换（patch 模式）。写入系统敏感文件或危险目录时将触发用户审批确认。', {
     path: { type: 'string', description: '要写入的远程文件绝对路径或相对路径' },
