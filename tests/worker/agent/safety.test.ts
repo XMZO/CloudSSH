@@ -6,8 +6,31 @@ describe('safety — isBlockedCommand (黑名单极度危险操作)', () => {
     expect(isBlockedCommand('rm -rf /').blocked).toBe(true);
     expect(isBlockedCommand(' rm -rf /* ').blocked).toBe(true);
     expect(isBlockedCommand(':(){ :|:& };:').blocked).toBe(true);
-    expect(isBlockedCommand('mkfs.ext4 /dev/sda').blocked).toBe(true);
-    expect(isBlockedCommand('dd if=/dev/zero of=/dev/sda').blocked).toBe(true);
+  });
+
+  it('格式化、擦除、分区、dd 写块设备不一律拒绝，改为确认', () => {
+    const cases: Array<[string, string]> = [
+      ['mkfs.ext4 /dev/sda', '格式化磁盘'],
+      ['sudo mkfs -t xfs -f /dev/vdb', '格式化磁盘'],
+      ['/sbin/mkfs.btrfs /dev/nvme1n1', '格式化磁盘'],
+      ['mkswap /dev/sdb2 && swapon /dev/sdb2', '格式化磁盘'],
+      ['wipefs -a /dev/sdb', '擦除磁盘'],
+      ['blkdiscard /dev/nvme1n1', '擦除磁盘'],
+      ['dd if=/dev/zero of=/dev/sda', '覆盖块设备'],
+      ['dd if=debian.img of=/dev/sdb bs=4M status=progress', '覆盖块设备'],
+      ['sgdisk -Z /dev/sdb', '磁盘分区操作'],
+      ["echo ',,L' | sfdisk /dev/sdb", '磁盘分区操作'],
+      ['wipefs -a /dev/sdb; mkfs.ext4 /dev/sdb', '格式化磁盘'],
+    ];
+    for (const [cmd, reason] of cases) {
+      expect(isBlockedCommand(cmd).blocked, `cmd="${cmd}"`).toBe(false);
+      const r = needsConfirmation(cmd);
+      expect(r.required, `cmd="${cmd}"`).toBe(true);
+      expect(r.reason, `cmd="${cmd}"`).toBe(`${reason}，为保证安全需要确认`);
+    }
+    for (const cmd of ['lsblk -f', 'blkid', 'df -h', 'ls -l /dev/disk/by-id']) {
+      expect(needsConfirmation(cmd).required, `cmd="${cmd}"`).toBe(false);
+    }
   });
 
   it('rm -fr / (flag 顺序反转) 同样必须直接拦截', () => {

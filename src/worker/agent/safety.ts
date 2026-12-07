@@ -33,14 +33,7 @@ export function isBlockedCommand(command: string): { blocked: boolean; reason?: 
     }
   }
 
-  // Wiping disk
-  if (/(^|[\s;&|()])mkfs(\.[a-z0-9]+)?\s+/.test(normalized)) {
-    return { blocked: true, reason: '禁止格式化磁盘' };
-  }
-  if (/(^|[\s;&|()])dd\s+.*of=\/dev\/(sd|hd|nvme|vd)[a-z0-9]/.test(normalized)) {
-    return { blocked: true, reason: '禁止覆盖块设备' };
-  }
-
+  // 格式化磁盘（mkfs）、dd 写块设备是正常运维（给数据盘格式化、写镜像），不在这里一律拒绝，改为确认（见 needsConfirmation）
   return { blocked: false };
 }
 
@@ -96,9 +89,12 @@ export function needsConfirmation(command: string): { required: boolean; reason?
     { pattern: /(^|[\s;&|()])passwd(?=\s|[;&|()]|$)/, reason: '修改密码' },
     { pattern: /(^|[\s;&|()])chown\s+-r(?=\s|[;&|()]|$)/i, reason: '递归修改文件所有者' },
     { pattern: /(^|[\s;&|()])chmod\s+-r(?=\s|[;&|()]|$)/i, reason: '递归修改文件权限' },
-    { pattern: /(^|[\s;&|()])fdisk(?=\s|[;&|()]|$)/, reason: '磁盘分区操作' },
-    { pattern: /(^|[\s;&|()])parted(?=\s|[;&|()]|$)/, reason: '磁盘分区操作' },
-    { pattern: /(^|[\s;&|()])dd(?=\s|[;&|()]|$)/, reason: '低级磁盘拷贝/覆盖' },
+    // 格式化、擦除、分区放在 dd 前面：一条命令里都有时按更具体的说。这几类也认带路径的写法（/sbin/mkfs.ext4）
+    { pattern: /(^|[\s;&|()])(?:[^\s;&|()]*\/)?(?:mkfs(?:\.[a-z0-9]+)?|mke2fs|mkswap)(?=\s|[;&|()]|$)/, reason: '格式化磁盘' },
+    { pattern: /(^|[\s;&|()])(?:[^\s;&|()]*\/)?(?:wipefs|blkdiscard)(?=\s|[;&|()]|$)/, reason: '擦除磁盘' },
+    { pattern: /(^|[\s;&|()])(?:[^\s;&|()]*\/)?dd\s+[^;&|()]*of=\/dev\//, reason: '覆盖块设备' },
+    { pattern: /(^|[\s;&|()])(?:[^\s;&|()]*\/)?(?:fdisk|sfdisk|cfdisk|gdisk|sgdisk|parted)(?=\s|[;&|()]|$)/, reason: '磁盘分区操作' },
+    { pattern: /(^|[\s;&|()])(?:[^\s;&|()]*\/)?dd(?=\s|[;&|()]|$)/, reason: '低级磁盘拷贝/覆盖' },
     { pattern: /(^|[\s;&|()])iptables\s+-f(?=\s|[;&|()]|$)/i, reason: '清空防火墙规则' },
     { pattern: /(^|[\s;&|()])iptables\s+-x(?=\s|[;&|()]|$)/i, reason: '清空自定义链表' },
     { pattern: /(^|[\s;&|()])ufw\s+disable(?=\s|[;&|()]|$)/i, reason: '禁用防火墙' },
